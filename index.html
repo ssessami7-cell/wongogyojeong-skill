@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>원고교정 — AI 원고 윤문 & 오류 탐지 스킬</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;600;900&family=Noto+Sans+KR:wght@300;400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+    :root {
+      --ink:       #0f1623;
+      --ink-soft:  #1a2535;
+      --paper:     #faf8f4;
+      --paper-dark:#f0ece3;
+      --red:       #c8102e;
+      --red-light: #ff4d6d;
+      --gold:      #e8a020;
+      --text:      #1a1a1a;
+      --text-soft: #4a4a5a;
+      --serif:     'Noto Serif KR', Georgia, serif;
+      --sans:      'Noto Sans KR', sans-serif;
+      --mono:      'IBM Plex Mono', 'Courier New', monospace;
+    }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { background: var(--ink); color: #fff; font-family: var(--sans); overflow-x: hidden; }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      padding: 18px 48px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(15,22,35,.88); backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .nav-logo {
+      font-family: var(--serif); font-size: 20px; font-weight: 900;
+      color: #fff; text-decoration: none; letter-spacing: -.01em;
+    }
+    .nav-logo span { color: var(--red); }
+    .nav-links { display: flex; gap: 36px; list-style: none; }
+    .nav-links a {
+      font-size: 13px; color: rgba(255,255,255,.45); text-decoration: none;
+      letter-spacing: .05em; transition: color .2s;
+    }
+    .nav-links a:hover { color: #fff; }
+    @media(max-width:640px){ .nav-links{display:none;} nav{padding:16px 24px;} }
+
+    /* ── HERO ── */
+    .hero {
+      min-height: 100vh; display: flex; flex-direction: column;
+      justify-content: center; align-items: center;
+      padding: 120px 24px 80px; position: relative; overflow: hidden;
+    }
+    .hero::before {
+      content:''; position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse 65% 55% at 50% 42%, rgba(200,16,46,.13) 0%, transparent 70%),
+        radial-gradient(ellipse 35% 50% at 82% 75%, rgba(232,160,32,.07) 0%, transparent 65%);
+    }
+    .hero-ruled {
+      position: absolute; inset: 0; pointer-events: none;
+      background-image: repeating-linear-gradient(
+        0deg, transparent, transparent 39px,
+        rgba(255,255,255,.025) 39px, rgba(255,255,255,.025) 40px
+      );
+    }
+    /* big faint marks */
+    .hero-deco {
+      position: absolute; font-size: 260px; font-weight: 900;
+      user-select: none; pointer-events: none; line-height: 1;
+      font-family: var(--serif);
+    }
+    .hero-deco.left  { left: -40px; top: 50%; transform: translateY(-55%); color: rgba(200,16,46,.07); }
+    .hero-deco.right { right: -20px; bottom: 12%; color: rgba(255,255,255,.03); }
+
+    .hero-badge {
+      position: relative; z-index: 1;
+      font-family: var(--mono); font-size: 11px; letter-spacing: .22em;
+      text-transform: uppercase; color: var(--red-light);
+      background: rgba(200,16,46,.1); border: 1px solid rgba(200,16,46,.28);
+      padding: 6px 18px; border-radius: 20px; margin-bottom: 44px;
+    }
+    .hero-title {
+      position: relative; z-index: 1;
+      font-family: var(--serif); font-weight: 900; text-align: center;
+      line-height: .92; letter-spacing: -.025em;
+      font-size: clamp(72px, 13vw, 148px);
+    }
+    .hero-title .line1 { display: block; color: #fff; }
+    .hero-title .line2 {
+      display: block; color: var(--red); position: relative;
+    }
+    .hero-title .line2::after {
+      content: ''; position: absolute; bottom: 6px; left: 0; right: 0; height: 5px;
+      background: var(--red); transform: scaleX(0); transform-origin: left;
+      animation: expand 1.1s .7s cubic-bezier(.76,0,.24,1) forwards;
+    }
+    @keyframes expand { to { transform: scaleX(1); } }
+
+    .hero-sub {
+      position: relative; z-index: 1; margin-top: 36px;
+      font-family: var(--serif); font-size: clamp(16px,2.4vw,22px);
+      font-weight: 300; color: rgba(255,255,255,.58); text-align: center;
+      letter-spacing: .025em;
+    }
+    .hero-cta {
+      position: relative; z-index: 1; margin-top: 56px;
+      display: flex; gap: 16px; flex-wrap: wrap; justify-content: center;
+    }
+    .btn-red {
+      background: var(--red); color: #fff; border: none;
+      padding: 14px 36px; font-family: var(--sans); font-size: 14px; font-weight: 700;
+      letter-spacing: .06em; cursor: pointer; text-decoration: none; display: inline-block;
+      transition: background .2s, transform .2s;
+    }
+    .btn-red:hover { background: var(--red-light); transform: translateY(-2px); }
+    .btn-ghost {
+      background: transparent; color: rgba(255,255,255,.75);
+      border: 1px solid rgba(255,255,255,.22);
+      padding: 14px 36px; font-family: var(--sans); font-size: 14px;
+      letter-spacing: .06em; cursor: pointer; text-decoration: none; display: inline-block;
+      transition: border-color .2s, color .2s;
+    }
+    .btn-ghost:hover { border-color: rgba(255,255,255,.6); color: #fff; }
+
+    .scroll-hint {
+      position: absolute; bottom: 36px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      z-index: 1; opacity: .45;
+    }
+    .scroll-hint span { font-family: var(--mono); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; }
+    .scroll-line {
+      width: 1px; height: 38px; background: rgba(255,255,255,.4);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity:.3; transform:scaleY(1); }
+      50%      { opacity:1;  transform:scaleY(.55) translateY(10px); }
+    }
+
+    /* ── SHARED SECTION STYLES ── */
+    .section-inner { max-width: 1080px; margin: 0 auto; padding: 100px 40px; }
+    @media(max-width:640px){ .section-inner{padding:80px 24px;} }
+
+    .section-eyebrow {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
+      font-family: var(--mono); font-size: 11px; letter-spacing: .25em;
+      text-transform: uppercase; color: var(--red);
+    }
+    .section-eyebrow::before { content:''; display:block; width:22px; height:1px; background:var(--red); }
+    .section-eyebrow.light { color: rgba(255,255,255,.35); }
+    .section-eyebrow.light::before { background: rgba(255,255,255,.25); }
+
+    /* fade-in scroll reveal */
+    .reveal {
+      opacity: 0; transform: translateY(28px);
+      transition: opacity .65s ease, transform .65s ease;
+    }
+    .reveal.in { opacity: 1; transform: translateY(0); }
+
+    /* ── STORY (계기/동기) ── */
+    .story { background: var(--paper); color: var(--text); }
+    .story-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: start;
+    }
+    @media(max-width:780px){ .story-grid{grid-template-columns:1fr; gap:40px;} }
+
+    .story h2 {
+      font-family: var(--serif); font-size: clamp(30px,4.5vw,50px);
+      font-weight: 600; line-height: 1.3; color: var(--ink); margin-bottom: 36px;
+    }
+    .story p {
+      font-family: var(--serif); font-size: 17px; line-height: 1.95;
+      color: var(--text-soft); margin-bottom: 20px;
+    }
+    .story p strong { color: var(--text); font-weight: 700; }
+
+    .story-blockquote {
+      background: var(--ink); color: #fff; padding: 40px 36px;
+    }
+    .story-blockquote::before {
+      content: '❝'; font-family: var(--serif); font-size: 56px;
+      color: var(--red); line-height: 1; display: block; margin-bottom: 16px;
+    }
+    .story-blockquote p {
+      font-family: var(--serif); font-size: 17px; line-height: 1.85;
+      color: rgba(255,255,255,.82); margin: 0;
+    }
+    .story-blockquote cite {
+      display: block; margin-top: 20px;
+      font-family: var(--mono); font-size: 11px;
+      letter-spacing: .1em; color: var(--gold);
+    }
+
+    /* ── PROCESS (제작과정) ── */
+    .process { background: var(--ink-soft); }
+    .process h2 {
+      font-family: var(--serif); font-size: clamp(28px,4vw,44px);
+      font-weight: 600; color: #fff; margin-bottom: 60px;
+    }
+    .process-grid {
+      display: grid; grid-template-columns: repeat(4,1fr); gap: 0;
+    }
+    @media(max-width:900px){ .process-grid{grid-template-columns:repeat(2,1fr);} }
+    @media(max-width:480px){ .process-grid{grid-template-columns:1fr;} }
+
+    .process-card {
+      padding: 32px 28px;
+      border-left: 1px solid rgba(255,255,255,.07);
+    }
+    .process-card:first-child { border-left: none; }
+    @media(max-width:900px){
+      .process-card:nth-child(odd) { border-left: none; }
+      .process-card:nth-child(3),
+      .process-card:nth-child(4) { border-top: 1px solid rgba(255,255,255,.07); }
+    }
+
+    .pc-num {
+      font-family: var(--mono); font-size: 44px; font-weight: 500;
+      color: rgba(255,255,255,.07); line-height: 1; margin-bottom: 20px;
+    }
+    .pc-icon { font-size: 26px; margin-bottom: 14px; display: block; }
+    .pc-title { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 10px; }
+    .pc-desc { font-size: 13px; line-height: 1.75; color: rgba(255,255,255,.45); }
+    .pc-tag {
+      display: inline-block; margin-top: 18px;
+      font-family: var(--mono); font-size: 10px; letter-spacing: .15em;
+      color: var(--gold); border: 1px solid rgba(232,160,32,.3); padding: 3px 10px;
+    }
+
+    /* ── HOW TO USE (활용방법) ── */
+    .howto { background: var(--paper-dark); color: var(--text); }
+    .howto h2 {
+      font-family: var(--serif); font-size: clamp(28px,4vw,44px);
+      font-weight: 600; color: var(--ink); margin-bottom: 52px;
+    }
+    .error-grid {
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 56px;
+    }
+    @media(max-width:740px){ .error-grid{grid-template-columns:repeat(2,1fr);} }
+    @media(max-width:440px){ .error-grid{grid-template-columns:1fr;} }
+
+    .ecard {
+      background: #fff; padding: 24px 22px;
+      border-top: 3px solid; transition: transform .2s, box-shadow .2s;
+    }
+    .ecard:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,.1); }
+    .ecard.c1 { border-color: #e63946; }
+    .ecard.c2 { border-color: #2196f3; }
+    .ecard.c3 { border-color: #9c27b0; }
+    .ecard.c4 { border-color: #ff9800; }
+    .ecard.c5 { border-color: #4caf50; }
+    .ecard.c6 { border-color: #00bcd4; }
+
+    .ec-code {
+      font-family: var(--mono); font-size: 11px; font-weight: 500;
+      letter-spacing: .08em; margin-bottom: 7px;
+    }
+    .ecard.c1 .ec-code{color:#e63946;} .ecard.c2 .ec-code{color:#2196f3;}
+    .ecard.c3 .ec-code{color:#9c27b0;} .ecard.c4 .ec-code{color:#ff9800;}
+    .ecard.c5 .ec-code{color:#4caf50;} .ecard.c6 .ec-code{color:#00bcd4;}
+
+    .ec-name { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+    .ec-ex   { font-size: 13px; color: var(--text-soft); line-height: 1.5; }
+
+    .usage-panel {
+      background: var(--ink); display: grid;
+      grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; padding: 44px;
+    }
+    @media(max-width:700px){ .usage-panel{grid-template-columns:1fr; padding:32px 28px;} }
+
+    .usage-panel h3 {
+      font-family: var(--serif); font-size: 22px; color: #fff; margin-bottom: 22px;
+    }
+    .usage-steps { list-style: none; }
+    .usage-steps li {
+      font-size: 14px; line-height: 1.8; color: rgba(255,255,255,.65);
+      padding-left: 20px; position: relative; margin-bottom: 6px;
+    }
+    .usage-steps li::before {
+      content: counter(step);
+      counter-increment: step;
+      position: absolute; left: 0;
+      color: var(--red-light); font-family: var(--mono); font-size: 12px;
+    }
+    .usage-steps { counter-reset: step; }
+
+    .code-box {
+      background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+      padding: 24px 22px; font-family: var(--mono); font-size: 13px;
+      line-height: 1.75; color: rgba(255,255,255,.8); position: relative;
+    }
+    .code-box .clabel {
+      position: absolute; top: 12px; right: 14px;
+      font-size: 10px; letter-spacing: .1em; color: rgba(255,255,255,.25); text-transform: uppercase;
+    }
+    .code-box .cm  { color: rgba(255,255,255,.28); }
+    .code-box .kw  { color: var(--gold); }
+    .code-box .str { color: #98d982; }
+
+    /* ── EXAMPLE (before/after) ── */
+    .example { background: var(--ink); }
+    .example h2 {
+      font-family: var(--serif); font-size: clamp(28px,4vw,44px);
+      font-weight: 600; color: #fff; margin-bottom: 10px;
+    }
+    .example-sub {
+      font-family: var(--serif); font-size: 16px; color: rgba(255,255,255,.45);
+      margin-bottom: 52px;
+    }
+
+    .diff-wrap {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
+      background: rgba(255,255,255,.06);
+    }
+    @media(max-width:720px){ .diff-wrap{grid-template-columns:1fr;} }
+
+    .diff-side { padding: 36px 32px; }
+    .diff-side.before { background: rgba(255,255,255,.03); }
+    .diff-side.after  { background: rgba(200,16,46,.05); }
+
+    .diff-label {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 22px;
+      font-family: var(--mono); font-size: 11px; letter-spacing: .2em; text-transform: uppercase;
+    }
+    .diff-side.before .diff-label { color: rgba(255,255,255,.35); }
+    .diff-side.after  .diff-label { color: var(--red-light); }
+
+    .diff-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .diff-side.before .diff-dot { background: rgba(255,255,255,.3); }
+    .diff-side.after  .diff-dot { background: var(--red-light); }
+
+    .diff-body {
+      font-family: var(--serif); font-size: 15px; line-height: 2;
+      color: rgba(255,255,255,.68);
+    }
+    .err  { background: rgba(200,16,46,.2); border-bottom: 2px solid rgba(200,16,46,.55); color: rgba(255,255,255,.92); padding: 0 2px; }
+    .fix  { background: rgba(80,200,100,.13); border-bottom: 2px solid rgba(80,200,100,.5); color: rgba(255,255,255,.95); padding: 0 2px; }
+
+    .err-log { margin-top: 40px; display: flex; flex-direction: column; gap: 10px; }
+    .err-row {
+      background: rgba(255,255,255,.04); border-left: 3px solid var(--red);
+      padding: 13px 20px; display: flex; gap: 16px; align-items: flex-start;
+    }
+    .err-row.logic { border-left-color: #ff9800; }
+
+    .er-code { font-family: var(--mono); font-size: 11px; color: var(--red-light); white-space: nowrap; padding-top: 2px; }
+    .err-row.logic .er-code { color: #ffb74d; }
+    .er-text { font-size: 14px; color: rgba(255,255,255,.72); line-height: 1.65; }
+    .er-text del { color: rgba(255,120,120,.7); text-decoration: line-through; }
+    .er-text ins { color: rgba(100,230,110,.9); text-decoration: none; font-style: normal; }
+
+    /* ── FOOTER ── */
+    footer {
+      background: #080c14; padding: 64px 40px; text-align: center;
+      border-top: 1px solid rgba(255,255,255,.05);
+    }
+    .footer-logo {
+      font-family: var(--serif); font-size: 32px; font-weight: 900; color: #fff; margin-bottom: 10px;
+    }
+    .footer-logo span { color: var(--red); }
+    .footer-tagline {
+      font-family: var(--mono); font-size: 12px; letter-spacing: .08em;
+      color: rgba(255,255,255,.28); margin-bottom: 28px;
+    }
+    .footer-meta { font-size: 12px; color: rgba(255,255,255,.18); font-family: var(--mono); }
+  </style>
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav>
+    <a href="#" class="nav-logo">원고<span>교정</span></a>
+    <ul class="nav-links">
+      <li><a href="#story">계기</a></li>
+      <li><a href="#process">제작과정</a></li>
+      <li><a href="#howto">활용방법</a></li>
+      <li><a href="#example">예시</a></li>
+    </ul>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-ruled"></div>
+    <div class="hero-deco left">✗</div>
+    <div class="hero-deco right">✓</div>
+
+    <span class="hero-badge">Claude Code Custom Skill</span>
+
+    <h1 class="hero-title">
+      <span class="line1">원고</span>
+      <span class="line2">교정</span>
+    </h1>
+
+    <p class="hero-sub">AI가 당신의 원고를 읽고, 다듬고, 오류를 바로잡습니다</p>
+
+    <div class="hero-cta">
+      <a href="#example" class="btn-red">예시 보기</a>
+      <a href="#howto" class="btn-ghost">활용 방법 →</a>
+    </div>
+
+    <div class="scroll-hint">
+      <span>scroll</span>
+      <div class="scroll-line"></div>
+    </div>
+  </section>
+
+  <!-- STORY -->
+  <section class="story" id="story">
+    <div class="section-inner">
+      <div class="section-eyebrow reveal">계기 &amp; 동기</div>
+      <div class="story-grid">
+        <div>
+          <h2 class="reveal">책을 쓰다 보면<br>놓치는 것들이 있습니다</h2>
+          <p class="reveal">
+            <strong>AI 에이전트 기초편</strong> 집필을 시작하면서 한 가지 문제를 마주쳤습니다.
+            원고를 직접 교정하다 보면 눈에 익어버린 오류를 그냥 지나치게 되고,
+            챕터마다 문체가 들쭉날쭉해지는 거예요.
+          </p>
+          <p class="reveal">
+            특히 <strong>직장인 초년생</strong>을 대상으로 하는 책이라 더 까다로웠습니다.
+            "이 설명을 읽은 신입사원이 바로 따라할 수 있을까?" — 이 질문을 매 문장마다 던져야 했거든요.
+          </p>
+          <p class="reveal">
+            그래서 <strong>Claude Code</strong>에 나만의 스킬을 만들기로 했습니다.
+            원고를 붙여넣으면 오류를 찾아주고 문장을 다듬어주는 자동화 편집 파트너.
+            그게 <strong>원고교정 스킬</strong>의 시작이었습니다.
+          </p>
+        </div>
+        <div class="story-blockquote reveal">
+          <p>"교정 도구는 맞춤법만 잡아선 안 됩니다. 독자가 헷갈릴 부분, 논리가 끊기는 곳, 설명이 부족한 단계까지 찾아내야 진짜 편집자입니다."</p>
+          <cite>— 원고교정 스킬 제작 노트</cite>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROCESS -->
+  <section class="process" id="process">
+    <div class="section-inner">
+      <div class="section-eyebrow light reveal">제작 과정</div>
+      <h2 class="reveal">어떻게 만들었나요</h2>
+      <div class="process-grid">
+        <div class="process-card reveal">
+          <div class="pc-num">01</div>
+          <span class="pc-icon">🎯</span>
+          <div class="pc-title">문제 정의</div>
+          <p class="pc-desc">AI 책 집필 중 반복 교정 피로와 놓치는 오류를 해결할 방법이 필요했습니다. 특히 초보 독자 눈높이에 맞는 교정이 핵심이었습니다.</p>
+          <span class="pc-tag">PLANNING</span>
+        </div>
+        <div class="process-card reveal">
+          <div class="pc-num">02</div>
+          <span class="pc-icon">📐</span>
+          <div class="pc-title">오류 유형 설계</div>
+          <p class="pc-desc">문법·기술·용어·논리·독자·흐름 — 6가지 오류 유형으로 분류 체계를 잡아 각각 다른 관점에서 원고를 검토하도록 설계했습니다.</p>
+          <span class="pc-tag">DESIGN</span>
+        </div>
+        <div class="process-card reveal">
+          <div class="pc-num">03</div>
+          <span class="pc-icon">⚙️</span>
+          <div class="pc-title">SKILL.md 작성</div>
+          <p class="pc-desc">Claude Code 커스텀 스킬 형식에 맞게 워크플로우와 출력 형식을 정의했습니다. 독자 프로파일이 교정 기준의 기반이 됩니다.</p>
+          <span class="pc-tag">BUILD</span>
+        </div>
+        <div class="process-card reveal">
+          <div class="pc-num">04</div>
+          <span class="pc-icon">✅</span>
+          <div class="pc-title">실제 원고로 테스트</div>
+          <p class="pc-desc">챕터 2 초고로 테스트해 띄어쓰기·단계 번호 누락·오타·능동문 전환 등 8건의 오류를 자동 탐지하는 것을 확인했습니다.</p>
+          <span class="pc-tag">TEST</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW TO USE -->
+  <section class="howto" id="howto">
+    <div class="section-inner">
+      <div class="section-eyebrow reveal">활용 방법</div>
+      <h2 class="reveal">6가지 오류를 한 번에 잡습니다</h2>
+
+      <div class="error-grid">
+        <div class="ecard c1 reveal">
+          <div class="ec-code">[문법]</div>
+          <div class="ec-name">맞춤법·문법</div>
+          <div class="ec-ex">"되요" → "돼요", 띄어쓰기 오류</div>
+        </div>
+        <div class="ecard c2 reveal">
+          <div class="ec-code">[기술]</div>
+          <div class="ec-name">기술 사실 오류</div>
+          <div class="ec-ex">잘못된 AI 기능명, 존재하지 않는 옵션</div>
+        </div>
+        <div class="ecard c3 reveal">
+          <div class="ec-code">[용어]</div>
+          <div class="ec-name">용어 불일치</div>
+          <div class="ec-ex">"프롬프트"와 "명령어" 혼용</div>
+        </div>
+        <div class="ecard c4 reveal">
+          <div class="ec-code">[논리]</div>
+          <div class="ec-name">논리 흐름</div>
+          <div class="ec-ex">단계 누락, 앞뒤 모순</div>
+        </div>
+        <div class="ecard c5 reveal">
+          <div class="ec-code">[독자]</div>
+          <div class="ec-name">독자 이해도</div>
+          <div class="ec-ex">설명 없이 전문용어 사용</div>
+        </div>
+        <div class="ecard c6 reveal">
+          <div class="ec-code">[흐름]</div>
+          <div class="ec-name">문장 흐름</div>
+          <div class="ec-ex">어색한 단락 전환</div>
+        </div>
+      </div>
+
+      <div class="usage-panel reveal">
+        <div>
+          <h3>사용법은 딱 두 줄</h3>
+          <ol class="usage-steps">
+            <li>Claude Code를 열고 원고를 붙여넣습니다</li>
+            <li>"원고 교정해줘" 라고 입력하면 끝입니다</li>
+            <li>오류 목록 + 윤문 완료 원고를 받습니다</li>
+            <li>보강이 필요한 곳에 태그가 자동으로 달립니다</li>
+          </ol>
+        </div>
+        <div class="code-box">
+          <span class="clabel">예시 입력</span>
+          <span class="cm"># 이렇게 입력하면 됩니다</span><br><br>
+          <span class="kw">원고 교정해줘</span><br><br>
+          <span class="str">ChatGPT를 업무에 활용하는<br>
+방법을 알아봅시다. 먼저<br>
+회원가입이 되어있지 않은<br>
+경우에는 진행하셔야 됩니다...</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXAMPLE (before/after) -->
+  <section class="example" id="example">
+    <div class="section-inner">
+      <div class="section-eyebrow light reveal">활용 예시</div>
+      <h2 class="reveal">실제 교정 결과</h2>
+      <p class="example-sub reveal">AI 에이전트 기초편 챕터 2 원고를 교정한 실제 결과입니다</p>
+
+      <div class="diff-wrap reveal">
+        <div class="diff-side before">
+          <div class="diff-label"><div class="diff-dot"></div>교정 전 원고</div>
+          <div class="diff-body">
+            먼저 ChatGPT 사이트에 접속합니다. 회원가입이
+            <span class="err">되어있지</span> 않은 경우에는 회원가입을 먼저
+            <span class="err">진행하셔야 됩니다</span>.
+            <span class="err">로그인후에</span> 새 채팅을 클릭하면 됩니다.<br><br>
+            좋은 프롬프트를 쓰는 방법은 다음과 같습니다:<br>
+            1. <span class="err">역활</span>을 지정한다<br>
+            2. 구체적인 상황을 설명한다<br>
+            <span class="err">4. 원하는 출력 형식을 알려준다</span><br>
+            5. 예시를 제공한다
+          </div>
+        </div>
+        <div class="diff-side after">
+          <div class="diff-label"><div class="diff-dot"></div>교정 후 원고</div>
+          <div class="diff-body">
+            먼저 ChatGPT 사이트에 접속합니다. 회원가입이
+            <span class="fix">되어 있지</span> 않은 경우에는 먼저
+            <span class="fix">진행해야 합니다</span>.
+            <span class="fix">로그인 후에</span> 새 채팅을 클릭하면 됩니다.<br><br>
+            좋은 프롬프트를 쓰는 방법은 다음과 같습니다:<br>
+            1. <span class="fix">역할</span>을 지정한다<br>
+            2. 구체적인 상황을 설명한다<br>
+            <span class="fix">3. 원하는 출력 형식을 알려준다</span><br>
+            4. 예시를 제공한다
+          </div>
+        </div>
+      </div>
+
+      <div class="err-log reveal">
+        <div class="err-row">
+          <span class="er-code">[문법]</span>
+          <span class="er-text"><del>"되어있지"</del> → <ins>"되어 있지"</ins> — 보조용언 띄어쓰기 + 능동문 전환 ("하셔야 됩니다" → "해야 합니다")</span>
+        </div>
+        <div class="err-row">
+          <span class="er-code">[문법]</span>
+          <span class="er-text"><del>"로그인후에"</del> → <ins>"로그인 후에"</ins> — 명사와 부사어 사이 띄어쓰기 필요</span>
+        </div>
+        <div class="err-row">
+          <span class="er-code">[용어]</span>
+          <span class="er-text"><del>"역활"</del> → <ins>"역할"</ins> — 존재하지 않는 단어, 오타</span>
+        </div>
+        <div class="err-row logic">
+          <span class="er-code">[논리]</span>
+          <span class="er-text">목록 순서 1→2→<del>4</del>→5 — <ins>3번 항목 누락</ins>으로 인한 단계 흐름 오류 (5건 → 4건으로 재정렬)</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-logo">원고<span>교정</span></div>
+    <div class="footer-tagline">Claude Code Custom Skill · AI 에이전트 기초편</div>
+    <div class="footer-meta">직장인 초년생을 위한 실무 AI 활용 스킬 &nbsp;·&nbsp; 2026</div>
+  </footer>
+
+  <script>
+    // scroll reveal
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry, i) => {
+        if (entry.isIntersecting) {
+          setTimeout(() => entry.target.classList.add('in'), i * 75);
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08 });
+    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+    // nav subtle scroll effect
+    window.addEventListener('scroll', () => {
+      document.querySelector('nav').style.borderBottomColor =
+        window.scrollY > 40 ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.06)';
+    });
+  </script>
+</body>
+</html>
